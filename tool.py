@@ -44,7 +44,34 @@ upper_yellow = np.array([50, 255, 255])
 
 # 根据矩形在原图裁剪图片
 # src 原图  rect 最小包围矩形 padding 缩小矩形范围
+def getCarNumberByBaiDuAI(access_token, picturePath):
+    # 构建请求URL
+    url = "https://aip.baidubce.com/rest/2.0/ocr/v1/license_plate"
+    url = url + "?access_token=" + access_token
 
+    # 设置请求头
+    headers = {
+        'Content-Type': 'application/x-www-form-urlencoded',
+    }
+
+    if not check_file_size(picturePath):
+        print("图片文件大小超过限制，需要压缩。")
+        compress_image(picturePath, picturePath)
+    else:
+        print("图片文件大小符合要求。")
+
+    # 读取图片文件并进行Base64编码
+    f = open(picturePath, 'rb')
+    img = base64.b64encode(f.read())
+
+    params = {"image": img}
+
+    # 发送POST请求
+    response = requests.post(url, data=params, headers=headers)
+
+    # 解析响应内容
+    result = response.json()
+    return result
 # 识别车牌号 调用百度车牌识别API
 
 #
