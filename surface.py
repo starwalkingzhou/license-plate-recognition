@@ -15,7 +15,10 @@ API_KEY = 'OjVUgZBXdzIAy5vUp0rwwNkE'
 SECRET_KEY = 'SPY6dQnaNtqhXOBz7FnlZfbtWPyQ7WOI'
 
 # 获取百度ai的access_token
-
+def get_access_token():
+    url = "https://aip.baidubce.com/oauth/2.0/token"
+    params = {"grant_type": "client_credentials", "client_id": API_KEY, "client_secret": SECRET_KEY}
+    return str(requests.post(url, params=params).json().get("access_token"))
 
 # 改变图片大小
 def resize(w_box, h_box, pil_image):
@@ -58,7 +61,38 @@ canvas_plate = tk.Canvas(window, width=200, height=50, bg='#ffffff', highlightth
 canvas_plate.place(x=10, y=320)
 
 # 定位调用函数
-
+def location():
+    global tempPicturePath
+    global outputPicturePath
+    global pictureName
+    pictureName = srcPath.split('/')[-1]
+    src = cv2.imread(srcPath)
+    afterPreProcess = tool.preProcess(src)
+    contours, hierarchy = cv2.findContours(afterPreProcess, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    rect = tool.getRect(contours)
+    if len(rect) != 1:
+        print('最小包围矩形有：', len(rect), '系统无法识别')
+    else:
+        Rotation_M = tool.getRotation_M(rect[0])
+        rotatePic = tool.rotateSrc(src, Rotation_M)
+        cv2.imwrite(tempPicturePath + pictureName, rotatePic)
+        src = cv2.imread(tempPicturePath + pictureName)
+        afterPreProcess = tool.preProcess(src)
+        contours, hierarchy = cv2.findContours(afterPreProcess, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        rect = tool.getRect(contours)
+        if len(rect) != 1:
+            print('最小包围矩形有：', len(rect), '系统无法识别')
+        else:
+            result = tool.cutSrcByRect(src, rect[0], -5)
+            cv2.imwrite(outputPicturePath + pictureName, result)
+            print(pictureName, "成功定位到车牌")
+            src = Image.open(outputPicturePath + pictureName)
+            resizePic = resize(200, 50, src)
+            filename = ImageTk.PhotoImage(resizePic)
+            canvas_plate.image = filename
+            canvas_plate.create_image(100, 25, image=filename)
+            # 定位完成后立即调用识别函数
+            recognition()
 
 
 
@@ -75,10 +109,23 @@ l = tk.Label(window,
 l.place(x=20, y=470)
 
 # 识别说明
-
+label_recognition = tk.Label(window, text="车牌识别结果:", font=('Arial', 14, 'bold'), bg='#f0f0f0')
+label_recognition.place(x=20, y=440)
 
 # 识别调用函数
-
+def recognition():
+    global baiduAIAccessToken
+    global outputPicturePath
+    global pictureName
+    result = tool.getCarNumberByBaiDuAI(get_access_token(), outputPicturePath + pictureName)
+    if 'error_code' in result:
+        print("--------  " + outputPicturePath + pictureName)
+        print("!!!!错误：百度ai识别失败，错误信息为", result)
+    else:
+        print("--------  " + outputPicturePath + pictureName)
+        print("颜色：" + result['words_result']['color'])
+        print("号码：" + result['words_result']['number'])
+        var_returnMsg.set(result['words_result']['color'] + "  " + result['words_result']['number'])
 
 # 选择图片按钮
 btn_choosePic = tk.Button(window, text='选择图片', command=printcoords, font=('Arial', 12), bg='#007bff', fg='white', width=15)
